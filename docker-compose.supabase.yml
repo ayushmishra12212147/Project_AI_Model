@@ -1,0 +1,7 @@
+# Docker Compose override for Supabase or external PostgreSQL
+# Usage: docker compose -f docker-compose.yml -f docker-compose.supabase.yml up -d
+services:
+  app:
+    depends_on: []
+  postgres:
+    profiles: ["disabled"]
