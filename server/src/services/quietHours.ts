@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 
 export interface QuietHoursConfig {
+  enabled?: boolean;
   start: string; // HH:mm (e.g. "23:30")
   end: string;   // HH:mm (e.g. "07:30")
 }
@@ -10,6 +11,9 @@ export function isQuietHours(
   config: QuietHoursConfig,
   timezone: string = "Asia/Kolkata"
 ): boolean {
+  if (config.enabled === false) {
+    return false;
+  }
   const dt = DateTime.fromJSDate(date).setZone(timezone);
   const [startHour, startMin] = config.start.split(":").map(Number);
   const [endHour, endMin] = config.end.split(":").map(Number);

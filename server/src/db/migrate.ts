@@ -5,23 +5,23 @@ export async function runMigrations() {
   logger.info("Running database migrations/checks...");
   try {
     // 1. Extensions
-    await queryClient`CREATE EXTENSION IF NOT EXISTS pgcrypto;`;
+    await queryClient.unsafe("CREATE EXTENSION IF NOT EXISTS pgcrypto;");
     try {
-      await queryClient`CREATE EXTENSION IF NOT EXISTS vector;`;
+      await queryClient.unsafe("CREATE EXTENSION IF NOT EXISTS vector;");
     } catch (e) {
       logger.warn("pgvector extension not available; proceeding without vector embeddings support.");
     }
 
     // 2. Tables
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS app_settings (
         key text PRIMARY KEY,
         value jsonb NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS persona (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         name text NOT NULL,
@@ -33,16 +33,16 @@ export async function runMigrations() {
         background text NOT NULL,
         interests text[] NOT NULL,
         speaking_style text NOT NULL,
-        cast jsonb NOT NULL,
+        "cast" jsonb NOT NULL,
         boundaries text NOT NULL,
         content_level text DEFAULT 'romantic_pg13' NOT NULL,
         is_active boolean DEFAULT true NOT NULL,
         created_at timestamptz DEFAULT now() NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS owner_profile (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         display_name text NOT NULL,
@@ -53,9 +53,9 @@ export async function runMigrations() {
         created_at timestamptz DEFAULT now() NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS chats (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         jid text UNIQUE NOT NULL,
@@ -68,9 +68,9 @@ export async function runMigrations() {
         created_at timestamptz DEFAULT now() NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS messages (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         chat_id uuid REFERENCES chats(id) ON DELETE CASCADE NOT NULL,
@@ -84,10 +84,13 @@ export async function runMigrations() {
         meta jsonb,
         created_at timestamptz DEFAULT now() NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS chat_id_created_at_idx ON messages (chat_id, created_at);
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
+      CREATE INDEX IF NOT EXISTS chat_id_created_at_idx ON messages (chat_id, created_at);
+    `);
+
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS memories (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         category text NOT NULL,
@@ -101,9 +104,9 @@ export async function runMigrations() {
         created_at timestamptz DEFAULT now() NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS conversation_summaries (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         chat_id uuid REFERENCES chats(id) ON DELETE CASCADE NOT NULL,
@@ -111,9 +114,9 @@ export async function runMigrations() {
         summary text NOT NULL,
         created_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS storylines (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         text text NOT NULL,
@@ -122,9 +125,9 @@ export async function runMigrations() {
         resolves_on date,
         created_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS daily_plans (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         plan_date date UNIQUE NOT NULL,
@@ -136,9 +139,9 @@ export async function runMigrations() {
         raw jsonb NOT NULL,
         created_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS activities (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         plan_id uuid REFERENCES daily_plans(id) ON DELETE CASCADE NOT NULL,
@@ -152,9 +155,9 @@ export async function runMigrations() {
         announce boolean DEFAULT false NOT NULL,
         announced_at timestamptz
       );
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS scheduled_messages (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         kind text NOT NULL,
@@ -171,10 +174,13 @@ export async function runMigrations() {
         created_at timestamptz DEFAULT now() NOT NULL,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS scheduled_status_due_at_idx ON scheduled_messages (status, due_at);
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
+      CREATE INDEX IF NOT EXISTS scheduled_status_due_at_idx ON scheduled_messages (status, due_at);
+    `);
+
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS bot_events (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         ts timestamptz DEFAULT now() NOT NULL,
@@ -183,10 +189,13 @@ export async function runMigrations() {
         message text NOT NULL,
         data jsonb
       );
-      CREATE INDEX IF NOT EXISTS bot_events_ts_idx ON bot_events (ts);
-    `;
+    `);
 
-    await queryClient`
+    await queryClient.unsafe(`
+      CREATE INDEX IF NOT EXISTS bot_events_ts_idx ON bot_events (ts);
+    `);
+
+    await queryClient.unsafe(`
       CREATE TABLE IF NOT EXISTS wa_state (
         id integer PRIMARY KEY DEFAULT 1,
         status text NOT NULL,
@@ -196,7 +205,7 @@ export async function runMigrations() {
         last_error text,
         updated_at timestamptz DEFAULT now() NOT NULL
       );
-    `;
+    `);
 
     logger.info("Database migrations applied successfully.");
   } catch (err) {

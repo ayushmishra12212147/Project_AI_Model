@@ -15,6 +15,12 @@ if (process.env.VITEST || process.env.NODE_ENV === "test") {
   process.env.OWNER_PHONE = process.env.OWNER_PHONE || "919876543210";
 }
 
+const booleanEnv = (defaultVal = false) =>
+  z
+    .union([z.boolean(), z.string()])
+    .default(defaultVal)
+    .transform((val) => val === true || val === "true" || val === "1");
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(3000),
@@ -23,7 +29,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-  DATABASE_SSL: z.coerce.boolean().default(false),
+  DATABASE_SSL: booleanEnv(false),
   POSTGRES_USER: z.string().default("companion"),
   POSTGRES_PASSWORD: z.string().default("companion_dev_secret"),
   POSTGRES_DB: z.string().default("companion"),
@@ -33,10 +39,10 @@ const envSchema = z.object({
   ADMIN_PASSWORD_HASH: z.string().min(10, "ADMIN_PASSWORD_HASH is required"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 chars"),
   SESSION_TTL_HOURS: z.coerce.number().default(168),
-  COOKIE_SECURE: z.coerce.boolean().default(false),
+  COOKIE_SECURE: booleanEnv(false),
 
   WA_PROVIDER: z.enum(["wwebjs", "mock"]).default("wwebjs"),
-  WA_AUTO_START: z.coerce.boolean().default(true),
+  WA_AUTO_START: booleanEnv(true),
   WA_DATA_DIR: z.string().default("./data/wwebjs"),
   WA_CLIENT_ID: z.string().default("companion"),
   PUPPETEER_EXECUTABLE_PATH: z.string().optional().default(""),
@@ -56,14 +62,14 @@ const envSchema = z.object({
   ANTHROPIC_MODEL: z.string().default("claude-3-5-sonnet-20241022"),
   ANTHROPIC_MODEL_CHEAP: z.string().default("claude-3-5-haiku-20241022"),
 
-  EMBEDDINGS_ENABLED: z.coerce.boolean().default(false),
+  EMBEDDINGS_ENABLED: booleanEnv(false),
   EMBEDDING_PROVIDER: z.enum(["openai", "gemini"]).default("openai"),
   EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   EMBEDDING_DIM: z.coerce.number().default(1536),
 
-  DRY_RUN: z.coerce.boolean().default(false),
+  DRY_RUN: booleanEnv(false),
   DELAY_SCALE: z.coerce.number().default(1),
-  SEED_ON_BOOT: z.coerce.boolean().default(true),
+  SEED_ON_BOOT: booleanEnv(true),
 
   DOMAIN: z.string().default("localhost"),
   ACME_EMAIL: z.string().default("admin@example.com"),

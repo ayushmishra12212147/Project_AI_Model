@@ -22,6 +22,7 @@ export const defaultAppSettings: AppSettings = {
     maxBubbles: 3
   },
   quietHours: {
+    enabled: true,
     start: "23:30",
     end: "07:30"
   },

@@ -1,4 +1,4 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, or } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { db } from "../db/client.js";
 import { chats, messages, scheduledMessages } from "../db/schema.js";
@@ -17,8 +17,21 @@ export const inboundService = {
   async handleInbound(event: InboundMessageEvent) {
     const settings = await settingsService.get();
 
-    // 1. Upsert chats row
-    let [chat] = await db.select().from(chats).where(eq(chats.jid, event.jid));
+    const ownerClean = env.OWNER_PHONE.replace(/\D/g, "");
+    const ownerJid = `${ownerClean}@c.us`;
+
+    // 1. Upsert / link chats row (single owner companion)
+    let [chat] = await db
+      .select()
+      .from(chats)
+      .where(or(eq(chats.jid, event.jid), eq(chats.jid, ownerJid)))
+      .limit(1);
+
+    if (!chat) {
+      const [firstChat] = await db.select().from(chats).limit(1);
+      chat = firstChat;
+    }
+
     if (!chat) {
       const [inserted] = await db
         .insert(chats)
@@ -34,6 +47,7 @@ export const inboundService = {
       await db
         .update(chats)
         .set({
+          jid: event.jid, // Maintain active JID (e.g. @lid) for outgoing replies
           lastInboundAt: event.timestamp,
           unansweredProactiveCount: 0,
           updatedAt: new Date()

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "./client.js";
-import { persona, ownerProfile, appSettings, waState } from "./schema.js";
+import { persona, ownerProfile, appSettings, waState, chats } from "./schema.js";
 import { defaultAppSettings } from "../settings/defaults.js";
 import { env } from "../env.js";
 import { logger } from "../logger.js";
@@ -75,5 +75,19 @@ export async function seedDatabase() {
       notes: "Loving boyfriend and owner of this companion."
     });
     logger.info("Owner profile seeded.");
+  }
+
+  // 5. Initial chat for owner
+  const digitsOnly = env.OWNER_PHONE.replace(/\D/g, "");
+  const ownerJid = `${digitsOnly}@c.us`;
+  const existingChat = await db.select().from(chats).where(eq(chats.jid, ownerJid));
+  if (existingChat.length === 0) {
+    await db.insert(chats).values({
+      jid: ownerJid,
+      lastInboundAt: new Date(),
+      unansweredProactiveCount: 0,
+      paused: false
+    });
+    logger.info("Owner chat seeded in chats table.");
   }
 }

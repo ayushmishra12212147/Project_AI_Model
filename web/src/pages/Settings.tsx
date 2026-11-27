@@ -71,10 +71,23 @@ export function Settings() {
 
       {/* Quiet Hours */}
       <div className="p-6 bg-slate-900 border border-slate-800 rounded-2xl space-y-4">
-        <h3 className="text-sm font-semibold text-slate-200">Quiet Hours (Sleeping Window)</h3>
-        <p className="text-xs text-slate-400">
-          She will not initiate chats or send regular replies during these hours (defers until she wakes up).
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200">Quiet Hours (Sleeping Window)</h3>
+            <p className="text-xs text-slate-400">
+              She will not initiate chats or send regular replies during these hours (defers until she wakes up).
+            </p>
+          </div>
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.quietHours?.enabled ?? true}
+              onChange={(e) => setForm({ ...form, quietHours: { ...form.quietHours, enabled: e.target.checked } })}
+              className="sr-only peer"
+            />
+            <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-500"></div>
+          </label>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase mb-1.5">Start Time (HH:mm)</label>

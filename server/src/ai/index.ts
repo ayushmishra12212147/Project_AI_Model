@@ -38,8 +38,17 @@ class ResilientAiFactory implements AiProvider {
         return await fn(provider);
       } catch (err: any) {
         attempt++;
-        const status = err?.status || err?.statusCode || 0;
-        const isRetryable = status === 429 || status >= 500 || err?.code === "ETIMEDOUT" || err?.name === "TimeoutError";
+        const status =
+          err?.status ||
+          err?.statusCode ||
+          (String(err?.message || "").includes("503") ? 503 :
+           String(err?.message || "").includes("429") ? 429 : 0);
+        const isRetryable =
+          status === 429 ||
+          status >= 500 ||
+          err?.code === "ETIMEDOUT" ||
+          err?.name === "TimeoutError" ||
+          String(err?.message || "").toLowerCase().includes("demand");
 
         if (attempt <= maxRetries && isRetryable) {
           logger.warn({ err: err?.message, attempt, delayMs }, `AI call failed, retrying in ${delayMs}ms`);

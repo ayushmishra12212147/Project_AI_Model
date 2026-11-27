@@ -92,22 +92,39 @@ export function Chat() {
       </div>
 
       {/* Manual Send Input Box */}
-      <form onSubmit={handleSend} className="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-3">
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Send a manual message as Ananya..."
-          className="flex-1 px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm focus:outline-none focus:border-pink-500 transition"
-        />
-        <button
-          type="submit"
-          disabled={sendMutation.isPending || !inputText.trim()}
-          className="px-4 py-2.5 bg-pink-600 hover:bg-pink-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-pink-600/20 transition disabled:opacity-50"
-        >
-          <Send className="w-4 h-4" />
-        </button>
-      </form>
+      <div className="bg-slate-900 border-t border-slate-800 p-3">
+        {sendMutation.isError && (
+          <div className="mb-2 px-3 py-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-400 text-xs flex items-center justify-between">
+            <span>Failed to send: {(sendMutation.error as any)?.message || "Unknown error"}</span>
+            <button
+              type="button"
+              onClick={() => sendMutation.reset()}
+              className="text-[11px] underline ml-2 opacity-80 hover:opacity-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        <form onSubmit={handleSend} className="flex items-center gap-3">
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => {
+              if (sendMutation.isError) sendMutation.reset();
+              setInputText(e.target.value);
+            }}
+            placeholder="Send a manual message as Ananya..."
+            className="flex-1 px-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-slate-100 text-sm focus:outline-none focus:border-pink-500 transition"
+          />
+          <button
+            type="submit"
+            disabled={sendMutation.isPending || !inputText.trim()}
+            className="px-4 py-2.5 bg-pink-600 hover:bg-pink-500 text-white rounded-xl text-sm font-semibold shadow-lg shadow-pink-600/20 transition disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

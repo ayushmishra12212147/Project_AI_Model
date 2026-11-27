@@ -21,12 +21,11 @@ export class GeminiProvider implements AiProvider {
 
   async generateText(req: GenerateTextRequest): Promise<string> {
     const model = this.getModel(req.model);
-    const contents = [
-      ...req.messages.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }]
-      }))
-    ];
+    const msgs = req.messages || [{ role: "user", content: (req as any).prompt || "" }];
+    const contents = msgs.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }]
+    }));
 
     const response = await this.client.models.generateContent({
       model,
@@ -48,12 +47,11 @@ export class GeminiProvider implements AiProvider {
 
   async generateJson<T>(req: GenerateJsonRequest<T>): Promise<T> {
     const model = this.getModel(req.model);
-    const contents = [
-      ...req.messages.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }]
-      }))
-    ];
+    const msgs = req.messages || [{ role: "user", content: (req as any).prompt || "" }];
+    const contents = msgs.map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }]
+    }));
 
     const response = await this.client.models.generateContent({
       model,

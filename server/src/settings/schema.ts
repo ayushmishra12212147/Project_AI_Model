@@ -22,6 +22,7 @@ export const appSettingsSchema = z.object({
     maxBubbles: z.number().min(1).max(5).default(3)
   }),
   quietHours: z.object({
+    enabled: z.boolean().default(true),
     start: z.string().regex(/^\d{2}:\d{2}$/).default("23:30"),
     end: z.string().regex(/^\d{2}:\d{2}$/).default("07:30")
   }),

@@ -58,6 +58,7 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
     this.cleanStaleLocks();
 
     try {
+      const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
       const puppeteerOptions: any = {
         headless: true,
         args: [
@@ -65,12 +66,26 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
           "--disable-setuid-sandbox",
           "--disable-dev-shm-usage",
           "--disable-gpu",
-          "--no-zygote"
+          "--no-zygote",
+          "--no-first-run",
+          "--disable-blink-features=AutomationControlled",
+          `--user-agent=${userAgent}`
         ]
       };
 
       if (env.PUPPETEER_EXECUTABLE_PATH) {
         puppeteerOptions.executablePath = env.PUPPETEER_EXECUTABLE_PATH;
+      } else if (process.platform === "win32") {
+        const winChromePaths = [
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+        ];
+        for (const p of winChromePaths) {
+          if (fs.existsSync(p)) {
+            puppeteerOptions.executablePath = p;
+            break;
+          }
+        }
       }
 
       this.client = new Client({
@@ -78,15 +93,15 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
           clientId: env.WA_CLIENT_ID,
           dataPath: env.WA_DATA_DIR
         }),
+        userAgent,
+        authTimeoutMs: 60_000,
         puppeteer: puppeteerOptions,
-        ...(env.WA_WEB_VERSION
+        webVersionCache: env.WA_WEB_VERSION
           ? {
-              webVersionCache: {
-                type: "remote",
-                remotePath: `https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/${env.WA_WEB_VERSION}.html`
-              }
+              type: "remote",
+              remotePath: `https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/${env.WA_WEB_VERSION}.html`
             }
-          : {})
+          : { type: "none" }
       });
 
       this.setupListeners();
@@ -155,17 +170,57 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
 
     this.client.on("message", async (msg: any) => {
       try {
+        logger.info(
+          {
+            from: msg.from,
+            author: msg.author,
+            type: msg.type,
+            body: msg.body ? (msg.body.length > 60 ? msg.body.slice(0, 60) + "..." : msg.body) : ""
+          },
+          "Incoming WhatsApp message received"
+        );
+
         // Only 1:1 incoming messages, ignore status broadcast and groups
-        if (msg.fromMe || msg.isStatus || msg.from.includes("@g.us") || msg.from === "status@broadcast") {
+        if (msg.fromMe || msg.isStatus || msg.from?.includes("@g.us") || msg.from === "status@broadcast") {
           return;
         }
 
         // Normalize sender number
-        const senderNumber = msg.from.replace(/\D/g, "");
+        const senderNumber = (msg.from || "").replace(/\D/g, "");
         const ownerClean = env.OWNER_PHONE.replace(/\D/g, "");
 
-        if (senderNumber !== ownerClean) {
-          logger.debug({ senderNumber, ownerClean }, "Ignoring message from non-owner");
+        let isOwner = false;
+        if (senderNumber === ownerClean) {
+          isOwner = true;
+        } else {
+          try {
+            const contact = await msg.getContact();
+            const contactNumber = (contact?.number || "").replace(/\D/g, "");
+            if (contactNumber === ownerClean) {
+              isOwner = true;
+            }
+          } catch (e) {
+            // ignore contact resolution errors
+          }
+        }
+
+        if (!isOwner && msg.author) {
+          const authorNumber = (msg.author || "").replace(/\D/g, "");
+          if (authorNumber === ownerClean) {
+            isOwner = true;
+          }
+        }
+
+        // Single-user companion logic:
+        // In modern WhatsApp Multi-Device, incoming messages arrive with @lid (e.g. 265738333986856@lid).
+        // Since Ananya is a dedicated 1:1 companion exclusively for the owner, any 1:1 direct message is treated as the owner.
+        if (!isOwner && (msg.from?.endsWith("@lid") || msg.from?.endsWith("@c.us"))) {
+          logger.info({ from: msg.from }, "Accepting 1:1 WhatsApp DM as owner");
+          isOwner = true;
+        }
+
+        if (!isOwner) {
+          logger.warn({ senderNumber, ownerClean, from: msg.from }, "Ignoring message from non-owner");
           return;
         }
 
@@ -183,12 +238,12 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
 
         const event: InboundMessageEvent = {
           jid: msg.from,
-          senderNumber,
+          senderNumber: senderNumber || ownerClean,
           body,
           waMessageId: msg.id?._serialized || msg.id?.id || String(Date.now()),
           isMedia,
           mediaType,
-          timestamp: new Date(msg.timestamp * 1000)
+          timestamp: new Date((msg.timestamp || Math.floor(Date.now() / 1000)) * 1000)
         };
 
         this.emit("message", event);

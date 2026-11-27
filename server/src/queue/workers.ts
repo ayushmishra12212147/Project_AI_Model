@@ -99,6 +99,13 @@ export async function registerQueueWorkers(): Promise<void> {
     }
   });
 
+  // Ensure all queues exist
+  for (const q of Object.values(QUEUES)) {
+    try {
+      await boss.createQueue(q);
+    } catch (e) {}
+  }
+
   // Setup Cron Schedules (cron in pg-boss)
   // Daily plan at 00:10
   try {

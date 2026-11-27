@@ -40,9 +40,20 @@ chatRouter.post("/manual-send", async (req, res) => {
       return res.status(400).json({ error: { code: "BAD_REQUEST", message: "text is required" } });
     }
 
-    const [chat] = await db.select().from(chats).limit(1);
+    let [chat] = await db.select().from(chats).limit(1);
     if (!chat) {
-      return res.status(404).json({ error: { code: "CHAT_NOT_FOUND", message: "No active chat" } });
+      const digitsOnly = env.OWNER_PHONE.replace(/\D/g, "");
+      const jid = `${digitsOnly}@c.us`;
+      const [newChat] = await db
+        .insert(chats)
+        .values({
+          jid,
+          lastInboundAt: new Date(),
+          unansweredProactiveCount: 0,
+          paused: false
+        })
+        .returning();
+      chat = newChat;
     }
 
     const provider = waManager.getProvider();
