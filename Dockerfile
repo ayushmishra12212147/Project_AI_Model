@@ -1,5 +1,5 @@
 # Stage 1: Build Web and Server
-FROM node:20-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS builder
 
 WORKDIR /build
 
@@ -19,10 +19,10 @@ COPY web/ web/
 RUN npm run build --workspace=web && npm run build --workspace=server
 
 # Remove devDependencies to prepare production node_modules
-RUN npm prune --production
+RUN npm prune --omit=dev
 
 # ─── Stage 2: Runtime ──────────────────────────────
-FROM node:20-bookworm-slim AS runner
+FROM node:22-bookworm-slim AS runner
 
 # Install Chromium, fonts, tini, ca-certificates, and postgresql client tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -48,7 +48,6 @@ RUN groupadd -r app && useradd -r -g app -G audio,video app && \
 
 # Copy production node_modules and built outputs
 COPY --from=builder --chown=app:app /build/node_modules ./node_modules
-COPY --from=builder --chown=app:app /build/server/node_modules ./server/node_modules
 COPY --from=builder --chown=app:app /build/server/dist ./server/dist
 COPY --from=builder --chown=app:app /build/server/package.json ./server/package.json
 COPY --from=builder --chown=app:app /build/web/dist ./web/dist
