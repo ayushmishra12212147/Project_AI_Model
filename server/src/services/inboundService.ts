@@ -17,20 +17,8 @@ export const inboundService = {
   async handleInbound(event: InboundMessageEvent) {
     const settings = await settingsService.get();
 
-    const ownerClean = env.OWNER_PHONE.replace(/\D/g, "");
-    const ownerJid = `${ownerClean}@c.us`;
-
-    // 1. Upsert / link chats row (single owner companion)
-    let [chat] = await db
-      .select()
-      .from(chats)
-      .where(or(eq(chats.jid, event.jid), eq(chats.jid, ownerJid)))
-      .limit(1);
-
-    if (!chat) {
-      const [firstChat] = await db.select().from(chats).limit(1);
-      chat = firstChat;
-    }
+    // 1. Single owner companion: always route to the single owner chat
+    let [chat] = await db.select().from(chats).limit(1);
 
     if (!chat) {
       const [inserted] = await db

@@ -68,6 +68,9 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
           "--disable-gpu",
           "--no-zygote",
           "--no-first-run",
+          "--disable-background-timer-throttling",
+          "--disable-backgrounding-occluded-windows",
+          "--disable-renderer-backgrounding",
           "--disable-blink-features=AutomationControlled",
           `--user-agent=${userAgent}`
         ]
@@ -168,10 +171,33 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
       }
     });
 
-    this.client.on("message", async (msg: any) => {
+    const processedMsgIds = new Set<string>();
+
+    const handleIncoming = async (msg: any, source: string) => {
       try {
+        if (!msg) return;
+
+        // Ignore messages sent by the companion bot itself
+        if (msg.fromMe) return;
+
+        const msgId = msg.id?._serialized || msg.id?.id;
+        if (!msgId || processedMsgIds.has(msgId)) {
+          return;
+        }
+        processedMsgIds.add(msgId);
+        if (processedMsgIds.size > 2000) {
+          const first = processedMsgIds.values().next().value;
+          if (first) processedMsgIds.delete(first);
+        }
+
+        // Only 1:1 incoming messages, ignore status broadcast and groups
+        if (msg.isStatus || msg.from?.includes("@g.us") || msg.from === "status@broadcast") {
+          return;
+        }
+
         logger.info(
           {
+            source,
             from: msg.from,
             author: msg.author,
             type: msg.type,
@@ -180,9 +206,19 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
           "Incoming WhatsApp message received"
         );
 
-        // Only 1:1 incoming messages, ignore status broadcast and groups
-        if (msg.fromMe || msg.isStatus || msg.from?.includes("@g.us") || msg.from === "status@broadcast") {
-          return;
+        let body = msg.body || msg.caption || msg._data?.body || "";
+        let isMedia = false;
+        let mediaType: string | undefined = undefined;
+
+        if (msg.hasMedia) {
+          isMedia = true;
+          mediaType = msg.type || "media";
+          if (!body) {
+            body = `[${mediaType}]`;
+          }
+        }
+        if (!body) {
+          body = "[message]";
         }
 
         // Normalize sender number
@@ -212,8 +248,7 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
         }
 
         // Single-user companion logic:
-        // In modern WhatsApp Multi-Device, incoming messages arrive with @lid (e.g. 265738333986856@lid).
-        // Since Ananya is a dedicated 1:1 companion exclusively for the owner, any 1:1 direct message is treated as the owner.
+        // Any 1:1 direct message to Ananya is treated as the owner
         if (!isOwner && (msg.from?.endsWith("@lid") || msg.from?.endsWith("@c.us"))) {
           logger.info({ from: msg.from }, "Accepting 1:1 WhatsApp DM as owner");
           isOwner = true;
@@ -224,23 +259,11 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
           return;
         }
 
-        let body = msg.body || "";
-        let isMedia = false;
-        let mediaType: string | undefined = undefined;
-
-        if (msg.hasMedia) {
-          isMedia = true;
-          mediaType = msg.type || "media";
-          if (!body) {
-            body = `[${mediaType}]`;
-          }
-        }
-
         const event: InboundMessageEvent = {
           jid: msg.from,
           senderNumber: senderNumber || ownerClean,
           body,
-          waMessageId: msg.id?._serialized || msg.id?.id || String(Date.now()),
+          waMessageId: msgId,
           isMedia,
           mediaType,
           timestamp: new Date((msg.timestamp || Math.floor(Date.now() / 1000)) * 1000)
@@ -250,7 +273,10 @@ export class WwebjsProvider extends EventEmitter implements WhatsAppProvider {
       } catch (err: any) {
         logger.error({ err }, "Error handling incoming WhatsApp message");
       }
-    });
+    };
+
+    this.client.on("message", (msg: any) => handleIncoming(msg, "message"));
+    this.client.on("message_create", (msg: any) => handleIncoming(msg, "message_create"));
   }
 
   private scheduleReconnect() {
