@@ -5,8 +5,8 @@ import { env } from "../env.js";
 
 const queryClient = postgres(env.DATABASE_URL, {
   ssl: env.DATABASE_SSL ? "require" : false,
-  max: 10,
-  idle_timeout: 20
+  max: 3,
+  idle_timeout: 10
 });
 
 export const db = drizzle(queryClient, { schema });

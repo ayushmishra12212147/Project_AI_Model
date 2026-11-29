@@ -30,7 +30,8 @@ export async function initBoss(): Promise<PgBoss> {
     connectionString: env.DATABASE_URL,
     schema: env.PGBOSS_SCHEMA || "pgboss",
     ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : undefined,
-    application_name: "ananya_companion_boss"
+    application_name: "ananya_companion_boss",
+    max: 3
   });
 
   boss.on("error", (error) => {
